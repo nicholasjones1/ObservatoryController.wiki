@@ -17,9 +17,11 @@ Welcome to the ObservatoryController wiki!
 ## Logging
 * Shall create a new log file when started.
 * Shall create a new debug log when started.
-
-
-
+* Shall log each State entered to the log file. [YYYY-MM-DD HH:MM:SS] Entering state STATENAME
+* Shall log each transition trigger             [YYYY-MM-DD HH:MM:SS] Transition trigger TRIGGER
+* Shall log each command generated              [YYYY-MM-DD HH:MM:SS] Issuing command COMMAND
+* Debug information shall be date and time tagged in debug log [YYYY-MM-DD HH:MM:SS] DEBUG INFORMATION
+* Debug information shall be written to debug log as required
 
 
 
