@@ -4,7 +4,7 @@ Welcome to the ObservatoryController wiki!
 
 
 # Scope and Requirements
-* Will run on the imaging computer.
+* Will run on the imaging computer. (_the Mini PC, right?_)
 * Will manage the observatory to ensure the equipment is safe.
 * Will manage the power to the equipment to ensure availability when it is
 * safe to image, but powered off during the day.
