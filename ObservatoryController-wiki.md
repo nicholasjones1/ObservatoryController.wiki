@@ -35,8 +35,44 @@ Safe to Open and Safe to Image. Values SafeToOpen and SafeToImage will be derive
 * Will communicate with Arduino Mount Monitor to determine if the Hydreon
 * Rain Sensor or Pier Proximity sensor indicate Unsafe. Values SafeForRain and SafeAtPier are to be dervied from the Arduino input
 * Will respond to Time based triggers
-* Time based triggers may be relative to Astronomical Dawn and Astronomical
-Dusk. AstroDawn and AstroDusk
+* Time based triggers may be relative to Astronomical Dawn and Astronomical Dusk known as **AstroDawn ** and **AstroDusk **respectively.
+* May use Noon and Midnight as Time based triggers
+* Must support Delta Time based triggers (Timers)
+* May query Power Status of Mount, Camera1, Camera2 from the Denkovi Relay Controller.
+
+## Control Strategy
+* Shall be able to be Started or Re-Started at any time.
+* Shall be able to be Started or Re-Started with equipment power in any state.
+* Shall be able to be Started or Re-Started when either SafeToOpen or UnsafeToOpen
+* Shall be able to be Started or Re-Started wnen either SafeToImage or UnsafeToImage
+* Shall not interruppt am imaging session because of state machine Start or Re-Start.
+
+## Equipment Power Up/Down Strategy
+* Equipment shall be powered up from DuskPowerAdvance before astronomical dusk until DawnPowerDelay after astronomical dawn while ImagingTonight.
+* Equipment shall be powered down from DuskPowerAdvance before astronomical dusk until DawnPowerDelay after astronomical dawn while not ImagingTonight.
+* Equipment shall be powered down from DawnDelay after astronomical dawn to DuskAdvance before astronomical dusk while not PoweredToday.
+* Equipment shall be powered up from DawnDelay after astronomical dawn to DuskAdvance before astronomical dusk while PoweredToday.
+
+## Powering off the mount
+* The mount shall be parked before powering it off.
+* Shall allow time for the mount to park before powering off.
+
+## Powering up the Mount
+* Shall connect to the Mount ASCOM driver after powering up the mount.
+* Shall connect to the Mount Monitor Arduino after powering up the mount.
+
+## Mount Park Status while Dome Closed/Open
+* If the Mount is Powered Up and the Dome is Closed, the mount shall beParked.
+* If the Mount is Powered Up and the Dome is Open the mount shall be UnParked.
+
+## Mount Tracking status while SafeToImage
+* If the Mount is Unparked and SafeToImage, the mount shall be tracking. This may be DANGEROUS unless SGP is in the house!
+* If the Mount is Unparked and not SafeToImage, the mount shall not be tracking. This may trigger SGP recovery, but that is the mechanism to reestablish SGM imaging
+
+## Mount Park Status while not SafeAtPier
+The mount shall be Parked while not SafeAtPier. Parking will clear not SafeAtPier condition
+
+
 
 
 
