@@ -40,6 +40,11 @@ Safe to Open and Safe to Image. Values SafeToOpen and SafeToImage will be derive
 * Must support Delta Time based triggers (Timers)
 * May query Power Status of Mount, Camera1, Camera2 from the Denkovi Relay Controller.
 
+## Outputs
+* Shall issue Park & UnPark Mount commands to the Mount through the ASCOM driver. ParkMount and UnParkMount
+* Shall issue Stop Tracking & Resume Tracking commands to the Mount through the ASCOM driver. StopTracking and ResumeTracking.
+* Shall use Denkovi Relay Controller to control power to Mount, Camera1, Camera2, Focuser/Rotator, Adaptive Optics & DewHeater
+
 ## Control Strategy
 * Shall be able to be Started or Re-Started at any time.
 * Shall be able to be Started or Re-Started with equipment power in any state.
