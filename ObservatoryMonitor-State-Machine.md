@@ -41,7 +41,7 @@ HotIdle_State				# Daytime state with equipment powered up, mount parked.
 	!PoweredToday?
 		ColdIdle_State
 			wait for ParkMount&PowerEqptDown script to terminate
-	Night?
+	!Day?
 		PrepForNight_State
 			no action
 		
@@ -49,7 +49,7 @@ ColdIdle_State				# Daytime state with equipment powered down.
 	PoweredToday?
 		HotIdle_State
 			run PowerEqptUp&ParkMount script
-	Night?
+	!Day?
 		PrepForNight_State
 			no action
 		
