@@ -1,2 +1,2 @@
 # SgSlewTelescope
-May be husful to slew scope to point at Flats Panel.
+May be useful to slew scope to point at Flats Panel.
