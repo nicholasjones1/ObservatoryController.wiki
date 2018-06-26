@@ -1,94 +1,236 @@
 ```
-# State
-#	Transition Condition
-#		NextState
-#			Transition Action
-
-Start_State				# State machine always starts here,
-	Always				# always transitions immediately ...
-		Initialised_State	# to Initialised_State, performing the following actions ...
-			Parse configuration file and initialise
-			Create Log File
-			Create DebugLog if required
-
-Initialised_State
-	Day?
-		PrepareForDay_State
-	!Day?
-		PrepareForNight_State
-			
-PrepareForDay_State			# Makes no assumptions about power status or power requirements.
-	PoweredToday?
-		HotIdle_State
-			run PowerEqptUp&ParkMount script
+/*==============================================================================*
+v0.0	Initial design.								
+v0.1	Added states to manage parking the mount.
+v0.2	Added states and conditions to manage power up/down delays.
 	
-	!PoweredToday?
-		ColdIdle_State
-			wait for ParkMount&PowerEqptDown script to terminate
-	
-PrepareForNight_State			# Makes no assumptions about power status or power requirements.
-	ImagingTonight?
-		HotStandby_State
-			run PowerEqptUp&ParkMount script
-	
-	!ImagingTonight?
-		ColdStandby_State
-			wait for ParkMount&PowerEqptDown script to terminate
+TODO:	Add night-time flats (panel) capability.
+	Add sky flats capability?
 
-HotIdle_State				# Daytime state with equipment powered up, mount parked.
-	!PoweredToday?
-		ColdIdle_State
-			wait for ParkMount&PowerEqptDown script to terminate
-	!Day?
-		PrepForNight_State
-		
-ColdIdle_State				# Daytime state with equipment powered down.
-	PoweredToday?
-		HotIdle_State
-			run PowerEqptUp&ParkMount script
-	!Day?
-		PrepForNight_State
-		
-HotStandby_State			# Night-time state with equipment powered up, mount parked.
-	SafeToOpen?
-		ReadyToImage_State
-			run UnparkMount&StopTracking script
-	!ImagingTonight?
-		ColdStandby_State
-			wait for ParkMount&PowerEqptDown script to terminate
-	Day?				# Normal transition to Day if ImagingTonight.
-		PrepForDay_State
+State Machine Design Criteria:
+==============================
+The ObsMon state machine monitors observatory status and ensures equipment safety.
 
-ColdStandby_State			# Night-time state with equipment powered down.		
-	ImagingTonight?
-		HotStandby_State
-			run PowerEqptUp&ParkMount script
-	Day?				# Normal transition to day if !ImagingTonight.
-		PrepForDay_State
+The state machine can be run at any time, irrespective of time of day, equipment 
+status or conditions, and will transition to the desired state without toggling 
+any outputs unnecessarily.
 
-ReadyToImage_State			# Safe night-time state, waiting to image,  mount unparked but not tracking.
-	SafeToImage?
-		Imaging_State
-			run StartTracking script
-	!SafeToOpen?
-		HotStandby_State
-			run ParkMount script
-	!ImagingTonight?
-		ColdStandby_State
-			wait for ParkMount&PowerEqptDown script to terminate
-	Day?				# This condition should never occur because it will be proceeded by !SafeToOpen
-		PrepForDay_State
+States can be characterised as either
+	Transient States, where the machine will preform transition immediately.
+	Short Term States, where the machine will wait for an action to complete, 
+	or a timer to expire before transitioning.
+	Long Term States, where the machine will spend significant time.
+Short and Long Term States monitor all inputs to ensure the machine is always 
+sensitive to any changes that may impact the observatory.  Transient States only
+transition on specific conditions, but must provide a path if that condition is 
+TRUE or FALSE.
 
-Imaging_State				# Night time state while OK to Image with mount unparked and tracking.
-	!SafeToImage?
-		ReadyToImage_State
-			run StopTracking script
-	!SafeAtPier?
-		HotStandby_State
-			run ParkMount script
-	!ImagingTonight?
-		ColdStandby_State
-			wait for ParkMount&PowerEqptDown  to terminate
-	Day?				# This condition should never occur because it will be proceeded by !SafeToImage
-		PrepForDay_State
+States can be characterised as 
+	Night-time States or 
+	Daytime states.  
+Equipment is powered down in daytime states unless PoweredToday() returns TRUE, 
+and powered up in night-time states unless ImagingTonight() returns FALSE.
+
+A set of Short Term states manage parking of the mount.  Any transition to a
+Parking State shall be preceded by a call to ParkMount().
+
+Another set of Short term States manage power up/down to ensure that power is 
+never repeatedly toggled on and off.  No calls to PowerUp() or PowerDown() shall
+be made outside these Power states.
+
+Any Long Term State that has equipment powered up monitors SafeAtPier() to ensure
+the telescope does not crash into the pier at the meridian.  If an imminent pier 
+crash is detected by SafeAtPier() returning FALSE, the state machine will park 
+the mount and transition to the corresponding Short Term Parking state.
+
+Parking states and Power states are always preceded by a call to ParkMount() so
+don't need to monitor SafeAtPier() since all efforts to ensure equipment safety 
+have already been taken.
+ *==============================================================================*/
+
+/*------------------------------------------------------------------------------*
+ Enumerate STATES:
+ *------------------------------------------------------------------------------*/
+typedef enum _STATE {
+	// v0.0 states:
+	// Transient states:
+	START = 0,
+	PREP_FOR_DAY,
+	PREP_FOR_NIGHT,
+	// Long term states:
+	COLD_IDLE,
+	HOT_IDLE,
+	COLD_STANDBY,
+	HOT_STANDBY,
+	WAITING_TO_IMAGE,
+	IMAGING,
+	// v0.1 additional states:
+	// Short term Park states.  ParkMount() must be called before transitioning to these states.
+	PARK_2_COLDIDLE,
+	PARK_2_HOTIDLE,
+	PARK_2_COLDSTANDBY,
+	PARK_2_HOTSTANDBY,
+	// v0.2 additional states:
+	// Short term Power states.  These are the only states allowed to call PowerUp() and PowerDown().
+	POWERDOWN_2_IDLE,
+	POWERUP_2_IDLE,
+	POWERDOWN_2_STANDBY,
+	POWERUP_2_STANDBY
+ STATE;
+
+/*------------------------------------------------------------------------------*
+Transition Condition function prototypes:
+ *------------------------------------------------------------------------------*/
+bool	Day(void);		// Returns true if (AstroDawn + DawnDelay < Now() <= AstroDusk - DuskAdvance).
+bool	PoweredToday(void);	// Returns true if equipment is to be powered up today.
+bool	ImagingTonight(void);	// Returns true if equipment is to be powered up to allow imaging tonight.
+bool	SafeToOpen(void);	// Returns true if safe to open dome.
+bool	SafeAtPier(void);	// Returns false if scope is at Meridian Limit, else true.
+bool	ConnectFailed(void);	// Returns true if the mount ASCOM driver failed to connect to the mount.
+bool	Parked(void);		// Returns true if mount has parked.
+bool	PowerUpTimerExp(void);	// Returns true if PowerUp Timer expired.
+bool	PowerDownTimerExp(void);// Returns true if PowerDown Timer expired.
+
+/*------------------------------------------------------------------------------*
+Transition Action function prototypes:
+ *------------------------------------------------------------------------------*/
+void	LoadConfig(void);	// Loads details from config file, opens log file and debug file if required.
+void	PowerUp(void);		// Powers equipment up and starts PowerUp Timer. 
+void	ParkMount(void);	// Connects to the Mount ASCOM driver and issues Park Command.
+				// Uses the file system to indicate the following status options:
+				// ??CONNECTING, indicating that the ASCOM driver is connecting to the mount.
+				// CONECTION_FAILED, indicating that the mount is probably powered down.
+				// ??PARKING, indicating that the mount is in the process of parking.
+				// PARKED, indicating that the mount is parked.
+				// ??TIMEOUT, indicating that the mount timed out parking??
+void	PowerDown(void);	// Powers equipment down and starts PowerDown Timer.
+void	UnParkMount(void);	// Connects to the Mount ASCOM driver and issues an UnPark Command.
+				// Does not provide feedback of success or failure since the State Machine does not make use of this.
+void	StopTracking(void);	// Connects to the Mount ASCOM driver and issues a Stop Tracking Command.
+				// Does not provide feedback of success or failure since the State Machine does not make use of this.
+void	StartTracking(void);	// Connects to the Mount ASCOM driver and issues a Start Tracking Command.
+				// Does not provide feedback of success or failure since the State Machine does not make use of this.
+
+/*------------------------------------------------------------------------------*
+Define ObsMon State Machine:
+ *------------------------------------------------------------------------------*/
+BEGIN_STATEMACHINE ObsMon_State_Machine
+{
+	STATE START			// State machine always starts here.
+	{
+		( Day() )				PREP_FOR_DAY		{}
+		( !Day() )				PREP_FOR_NIGHT		{}
+	}
+	STATE PREP_FOR_DAY		// Makes no assumptions about power status or power requirements.
+	{
+		( PoweredToday() )			PARK_2_HOTIDLE		{ParkMount();}
+		( !PoweredToday() )			PARK_2_COLDIDLE		{ParkMount();}
+	}
+	STATE PREP_FOR_NIGHT		// Makes no assumptions about power status or power requirements.
+	{
+		( ImagingTonight() )			PARK_2_HOTSTANDBY	{ParkMount();}
+		( !ImagingTonight() )			PARK_2_COLDSTANDBY	{ParkMount();}
+	}
+	STATE COLD_IDLE			// Long term Daytime state with equipment powered down.
+	{
+		( PoweredToday() )			POWERUP_2_IDLE		{}
+		( !Day() )				PREP_FOR_NIGHT		{}
+	}
+	STATE HOT_IDLE			// Long term Daytime state with equipment powered up, mount parked.
+	{
+		( !PoweredToday() )			PARK_2_COLDIDLE		{ParkMount();}
+		( !Day() )				PREP_FOR_NIGHT		{}
+		( !SafeAtPier() )			PARK_2_HOTIDLE		{ParkMount();}
+	}
+	STATE COLD_STANDBY		// Long term Night-time state with equipment powered down.
+	{
+		( ImagingTonight() )			POWERUP_2_STANDBY	{}
+		( Day() )				PREP_FOR_DAY		{}
+	}
+	STATE HOT_STANDBY		// Long term Night-time state with equipment powered up, mount parked.
+	{
+		( !ImagingTonight() )			PARK_2_COLDSTANDBY	{ParkMount();}
+		( Day() )				PREP_FOR_DAY		{}
+		( !SafeAtPier() )			PARK_2_HOTSTANDBY	{ParkMount();}
+		( SafeToOpen() )			READY_TO_IMAGE		{UnParkMount(); StopTracking();}
+	}
+	STATE READY_TO_IMAGE		// Long term night-time state, waiting to image,  mount unparked but not tracking.
+	{
+		( !ImagingTonight() )			PARK_2_COLDSTANDBY	{ParkMount();}
+		( Day() )				PREP_FOR_DAY		{}
+		( !SafeAtPier() )			PARK_2_HOTSTANDBY	{ParkMount();}
+		( !SafeToOpen() )			PARK_2_HOTSTANDBY	{ParkMount();}
+		( SafeToImage() )			IMAGING			{StartTracking();}
+	}
+	STATE IMAGING			// Long term Night-time state while OK to Image with mount unparked and tracking.
+	{
+		( !ImagingTonight() )			PARK_2_COLDSTANDBY	{ParkMount()}
+		( Day() )				PREP_FOR_DAY		()
+		( !SafeAtPier() )			PARK_2_HOTSTANDBY	{ParkMount();}
+		( !SafeToOpen() )			PARK_2_HOTSTANDBY	{ParkMount();}
+		( !SafeToImage() )			READY_TO_IMAGE		{StopTracking();}
+	}
+	STATE PARK_2_COLDIDLE		// Short term Parking state, completes the park then powers down unless Day() or PoweredToday() changes.
+	{
+		( !Day() & !ImagingTonight() )		PARK_2_COLDSTANDBY	{}
+		( !Day() & ImagingTonight() )		PARK_2_HOTSTANDBY	{}
+		( PoweredToday() )			PARK_2_HOTIDLE		{}
+		( Parked() )				POWERDOWN_2_IDLE	{}
+		( ConnectionFailed() )			COLD_IDLE		{}
+	}
+	STATE PARK_2_HOTIDLE		// Short term Parking state, completes the park, power up if necessary unless Day() or PoweredToday() changes.
+	{
+		( !Day() & !ImagingTonight() )		PARK_2_COLDSTANBY	{}
+		( !Day() & ImagingTonight() )		PARK_2_HOTSTANDBY	{}
+		( !PoweredToday() )			PARK_2_COLDIDLE		{}
+		( Parked() )				HOT_IDLE		{}
+		( ConnectionFailed() )			POWERUP_2_IDLE		{}
+	}
+	STATE PARK_2_COLDSTANDBY	// Short term Parking state, completes park, then power down unless Day() or ImagingTonight() changes.
+	{
+		( Day() & PoweredToday() )		PARK_2_HOTIDLE		{}
+		( Day() & !PoweredToday() )		PARK_2_COLDIDLE		{}
+		( ImagingTonight() )			PARK_2_HOTSTANDBY	{}
+		( Parked() )				POWERDOWN_2_STANDBY	{}
+		( ConnectionFailed() )			COLD_STANDBY		{}
+	}
+	STATE PARK_2_HOTSTANDBY		// Short term Parking state, completes park, power up if necessary unless Day() or ImagingTonight() changes.
+	{
+		( Day() & PoweredToday() )		PARK_2_HOTIDLE		{}
+		( Day() & !PoweredToday() )		PARK_2_COLDIDLE		{}
+		( !ImagingTonight() )			PARK_2_COLDSTANDBY	{}
+		( Parked() )				HOT_STANDBY		{}
+		( ConnectionFailed() )			POWERUP_2_STANDBY	{}
+	}
+	STATE POWERDOWN_2_IDLE		// Short term Power state waits until mount has been powered up long enough before powering it down.
+	{
+		( !SafeAtPier() )			PARK_2_COLDIDLE		{ParkMount();}
+		( !Day() & !ImagingTonight() )		POWERDOWN_2_STANDBY	{}
+		( !Day() & ImagingTonight() )		HOT_STANDBY		{}
+		( PoweredToday() )			HOT_IDLE		{}
+		( PowerUpTimerExp() )			COLD_IDLE		{PowerDown();}
+	}
+	STATE POWERUP_2_IDLE		// Short term Power state waits until mount has been powered down long enough before powering it up.
+	{
+		( !Day() & !ImagingTonight() )		COLD_STANDBY		{}
+		( !Day() & ImagingTonight() )		PARK_2_HOTSTANDBY	{PowerUp(); ParkMount();}
+		( !PoweredToday() )			COLD_IDLE		{}
+		( PowerDownTimerExp() )			PARK_2_HOTIDLE		{PowerUp(); ParkMount();}
+	}
+	STATE POWERDOWN_2_STANDBY	// Short term Power state waits until mount has been powered up long enough before powering it down.
+	{
+		( !SafeAtPier() )			PARK_2_COLDSTANDBY	{ParkMount();}
+		( Day() & PoweredToday() )		HOT_IDLE		{}
+		( Day() & !PoweredToday() )		POWERDOWN_2_IDLE	{}
+		( ImagingTonight() )			HOT_STANDBY		{}
+		( PowerUpTimerExp() )			COLD_STANDBY		{PowerDown();}
+	}
+	STATE POWERUP_2_STANDBY		// Short term Power state waits until mount has been powered down long enough before powering it up.
+	{
+		( Day() & PoweredToday() )		POWERUP_2_IDLE		{}
+		( Day() & !PoweredToday() )		COLD_IDLE		{}
+		( !ImagingTonight() )			COLD_STANDBY		{}
+		( PowerDownTimerExp() )			PARK_2_HOTSTANDBY	{PowerUp(); ParkMount();}
+	}
+}
 ```
