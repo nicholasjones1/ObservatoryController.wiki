@@ -78,6 +78,19 @@ typedef enum _STATE {
 	POWERUP_2_STANDBY
  STATE;
 
+/* Nick comments
+Naming - Naming convention - not using numbers in names
+    Park_To_ColdIdle
+    Park_To_HotIdle
+    Park_To_ColdStandby
+    Park_To_HotStandby
+
+Question, POWERDOWN_2_IDLE does this mean Powerdown to ColdIdle?
+POWERDOWN_2_STANDBY, does this mean Powerdown to ColdStandby?
+
+*/
+
+
 /*------------------------------------------------------------------------------*
 Transition Condition function prototypes:
  *------------------------------------------------------------------------------*/
