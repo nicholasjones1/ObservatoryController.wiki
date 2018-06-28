@@ -66,6 +66,7 @@ typedef enum _STATE {
 	IMAGING,
 	// v0.1 additional states:
 	// Short term Park states.  ParkMount() must be called before transitioning to these states.
+        // Nick comment: it is the run() of these states does does power-up of the mount and parks it and then return state transition that is to follow - a idle or standby state
 	PARK_2_COLDIDLE,
 	PARK_2_HOTIDLE,
 	PARK_2_COLDSTANDBY,
