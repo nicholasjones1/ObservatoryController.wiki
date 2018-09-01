@@ -95,15 +95,15 @@ POWERDOWN_2_STANDBY, does this mean Powerdown to ColdStandby?
 /*------------------------------------------------------------------------------*
 Transition Condition function prototypes:
  *------------------------------------------------------------------------------*/
-bool	Day(void);		// Returns true if (AstroDawn + DawnDelay < Now() <= AstroDusk - DuskAdvance).
-bool	PoweredToday(void);	// Returns true if equipment is to be powered up today.
-bool	ImagingTonight(void);	// Returns true if equipment is to be powered up to allow imaging tonight.
-bool	SafeToOpen(void);	// Returns true if safe to open dome.
-bool	SafeAtPier(void);	// Returns false if scope is at Meridian Limit, else true.
-bool	ConnectFailed(void);	// Returns true if the mount ASCOM driver failed to connect to the mount.
-bool	Parked(void);		// Returns true if mount has parked.
-bool	PowerUpTimerExp(void);	// Returns true if PowerUp Timer expired.
-bool	PowerDownTimerExp(void);// Returns true if PowerDown Timer expired.
+bool	isDay(void);		// Returns true if (AstroDawn + DawnDelay < Now() <= AstroDusk - DuskAdvance).
+bool	isPoweredToday(void);	// Returns true if equipment is to be powered up today.
+bool	isImagingTonight(void);	// Returns true if equipment is to be powered up to allow imaging tonight.
+bool	isSafeToOpen(void);	// Returns true if safe to open dome.
+bool	isSafeAtPier(void);	// Returns false if scope is at Meridian Limit, else true.
+bool	isConnectFailed(void);	// Returns true if the mount ASCOM driver failed to connect to the mount.
+bool	isParked(void);		// Returns true if mount has parked.
+bool	isPowerUpTimerExp(void);	// Returns true if PowerUp Timer expired.
+bool	isPowerDownTimerExp(void);// Returns true if PowerDown Timer expired.
 
 /*------------------------------------------------------------------------------*
 Transition Action function prototypes:
@@ -130,45 +130,53 @@ Define ObsMon State Machine:
  *------------------------------------------------------------------------------*/
 BEGIN_STATEMACHINE ObsMon_State_Machine
 {
-	STATE START			// State machine always starts here.
+        // State machine always starts here.
+	STATE START			
 	{
 		( Day() )				PREP_FOR_DAY		{}
 		( !Day() )				PREP_FOR_NIGHT		{}
 	}
-	STATE PREP_FOR_DAY		// Makes no assumptions about power status or power requirements.
+        // Makes no assumptions about power status or power requirements.
+	STATE PREP_FOR_DAY		
 	{
 		( PoweredToday() )			PARK_2_HOTIDLE		{ParkMount();}
 		( !PoweredToday() )			PARK_2_COLDIDLE		{ParkMount();}
 	}
-	STATE PREP_FOR_NIGHT		// Makes no assumptions about power status or power requirements.
+        // Makes no assumptions about power status or power requirements.
+	STATE PREP_FOR_NIGHT
 	{
 		( ImagingTonight() )			PARK_2_HOTSTANDBY	{ParkMount();}
 		( !ImagingTonight() )			PARK_2_COLDSTANDBY	{ParkMount();}
 	}
-	STATE COLD_IDLE			// Long term Daytime state with equipment powered down.
+        // Long term Daytime state with equipment powered down.
+	STATE COLD_IDLE			
 	{
 		( PoweredToday() )			POWERUP_2_IDLE		{}
 		( !Day() )				PREP_FOR_NIGHT		{}
 	}
-	STATE HOT_IDLE			// Long term Daytime state with equipment powered up, mount parked.
+        // Long term Daytime state with equipment powered up, mount parked.
+	STATE HOT_IDLE			
 	{
 		( !PoweredToday() )			PARK_2_COLDIDLE		{ParkMount();}
 		( !Day() )				PREP_FOR_NIGHT		{}
 		( !SafeAtPier() )			PARK_2_HOTIDLE		{ParkMount();}
 	}
-	STATE COLD_STANDBY		// Long term Night-time state with equipment powered down.
+        // Long term Night-time state with equipment powered down.
+	STATE COLD_STANDBY		
 	{
 		( ImagingTonight() )			POWERUP_2_STANDBY	{}
 		( Day() )				PREP_FOR_DAY		{}
 	}
-	STATE HOT_STANDBY		// Long term Night-time state with equipment powered up, mount parked.
+        // Long term Night-time state with equipment powered up, mount parked.
+	STATE HOT_STANDBY		
 	{
 		( !ImagingTonight() )			PARK_2_COLDSTANDBY	{ParkMount();}
 		( Day() )				PREP_FOR_DAY		{}
 		( !SafeAtPier() )			PARK_2_HOTSTANDBY	{ParkMount();}
 		( SafeToOpen() )			READY_TO_IMAGE		{UnParkMount(); StopTracking();}
 	}
-	STATE READY_TO_IMAGE		// Long term night-time state, waiting to image,  mount unparked but not tracking.
+        // Long term night-time state, waiting to image, mount unparked but not tracking.
+	STATE READY_TO_IMAGE		
 	{
 		( !ImagingTonight() )			PARK_2_COLDSTANDBY	{ParkMount();}
 		( Day() )				PREP_FOR_DAY		{}
@@ -176,7 +184,8 @@ BEGIN_STATEMACHINE ObsMon_State_Machine
 		( !SafeToOpen() )			PARK_2_HOTSTANDBY	{ParkMount();}
 		( SafeToImage() )			IMAGING			{StartTracking();}
 	}
-	STATE IMAGING			// Long term Night-time state while OK to Image with mount unparked and tracking.
+        // Long term Night-time state while OK to Image with mount unparked and tracking.
+	STATE IMAGING			
 	{
 		( !ImagingTonight() )			PARK_2_COLDSTANDBY	{ParkMount()}
 		( Day() )				PREP_FOR_DAY		()
