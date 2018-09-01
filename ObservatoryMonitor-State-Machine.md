@@ -184,7 +184,12 @@ BEGIN_STATEMACHINE ObsMon_State_Machine
 		( !SafeToOpen() )			PARK_2_HOTSTANDBY	{ParkMount();}
 		( !SafeToImage() )			READY_TO_IMAGE		{StopTracking();}
 	}
-	STATE PARK_2_COLDIDLE		// Short term Parking state, completes the park then powers down unless Day() or PoweredToday() changes.
+        
+        /*
+          Short term Parking state, completes the park then powers down
+          unless Day() or PoweredToday() changes.
+        */
+	STATE PARK_2_COLDIDLE 
 	{
 		( !Day() & !ImagingTonight() )		PARK_2_COLDSTANDBY	{}
 		( !Day() & ImagingTonight() )		PARK_2_HOTSTANDBY	{}
@@ -192,7 +197,12 @@ BEGIN_STATEMACHINE ObsMon_State_Machine
 		( Parked() )				POWERDOWN_2_IDLE	{}
 		( ConnectionFailed() )			COLD_IDLE		{}
 	}
-	STATE PARK_2_HOTIDLE		// Short term Parking state, completes the park, power up if necessary unless Day() or PoweredToday() changes.
+
+        /*
+           Short term Parking state, completes the park, 
+           power up if necessary unless Day() or PoweredToday() changes.
+         */
+	STATE PARK_2_HOTIDLE
 	{
 		( !Day() & !ImagingTonight() )		PARK_2_COLDSTANBY	{}
 		( !Day() & ImagingTonight() )		PARK_2_HOTSTANDBY	{}
@@ -200,7 +210,11 @@ BEGIN_STATEMACHINE ObsMon_State_Machine
 		( Parked() )				HOT_IDLE		{}
 		( ConnectionFailed() )			POWERUP_2_IDLE		{}
 	}
-	STATE PARK_2_COLDSTANDBY	// Short term Parking state, completes park, then power down unless Day() or ImagingTonight() changes.
+        /*
+           Short term Parking state, completes park, 
+          then power down unless Day() or ImagingTonight() changes.
+        */
+	STATE PARK_2_COLDSTANDBY
 	{
 		( Day() & PoweredToday() )		PARK_2_HOTIDLE		{}
 		( Day() & !PoweredToday() )		PARK_2_COLDIDLE		{}
