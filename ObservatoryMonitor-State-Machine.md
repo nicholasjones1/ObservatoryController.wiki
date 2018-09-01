@@ -66,7 +66,6 @@ typedef enum _STATE {
 	IMAGING,
 	// v0.1 additional states:
 	// Short term Park states.  ParkMount() must be called before transitioning to these states.
-        // Nick comment: it is the run() of these states that performs the power-up of the mount, parks it and then return the next state transition that needs to follow - a idle or standby state
 	PARK_2_COLDIDLE,
 	PARK_2_HOTIDLE,
 	PARK_2_COLDSTANDBY,
@@ -110,13 +109,13 @@ Transition Action function prototypes:
  *------------------------------------------------------------------------------*/
 void	LoadConfig(void);	// Loads details from config file, opens log file and debug file if required.
 void	PowerUp(void);		// Powers equipment up and starts PowerUp Timer. 
-void	ParkMount(void);	// Connects to the Mount ASCOM driver and issues Park Command.
-				// Uses the file system to indicate the following status options:
-				// ??CONNECTING, indicating that the ASCOM driver is connecting to the mount.
-				// CONECTION_FAILED, indicating that the mount is probably powered down.
-				// ??PARKING, indicating that the mount is in the process of parking.
-				// PARKED, indicating that the mount is parked.
-				// ??TIMEOUT, indicating that the mount timed out parking??
+void	ParkMount(void);	// Connects to the Mount ASCOM driver and issues Park Command if it unparked.
+                                // If already parked there's nothing to do.
+                                // The outcome is indicated by the Windows ERRORLEVEL, an int with the following values
+                                // 0 Parked
+                                // 1 Unrecognised Mount
+                                // 2 Connection failed
+                                // NB I don't there's a timeout scenario. The park command in ASCOM is blocking.
 void	PowerDown(void);	// Powers equipment down and starts PowerDown Timer.
 void	UnParkMount(void);	// Connects to the Mount ASCOM driver and issues an UnPark Command.
 				// Does not provide feedback of success or failure since the State Machine does not make use of this.
